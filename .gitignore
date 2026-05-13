@@ -1,0 +1,11 @@
+# WorkBuddy
+.workbuddy/
+
+# Dev proxy
+dev-proxy.js
+
+# Temp files
+*.zip
+*.log
+check/
+check2/

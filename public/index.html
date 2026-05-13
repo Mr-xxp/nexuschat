@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NexusChat — Multi-Model AI Client</title>
+<meta name="description" content="NexusChat is a beautiful multi-model AI chat client supporting Claude, DeepSeek, GLM, Qwen, Moonshot, and more. Deployed on EdgeOne Pages.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔮</text></svg>">
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github-dark.min.css">
+<script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+<style>
+/* ===== Reset & Base ===== */
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#f8f9fc;--bg-panel:#ffffff;--bg-hover:#f0f2f8;--bg-active:#e6e9f2;
+  --bg-input:#f0f2f8;--bg-code:#1e1f2e;--bg-msg-user:#f0eeff;
+  --text:#1a1c2e;--text-dim:#6b7094;--text-bright:#0d0f1a;
+  --accent:#7c5cfc;--accent-hover:#6a48e8;--accent-dim:rgba(124,92,252,.07);--accent-glow:rgba(124,92,252,.25);
+  --border:#e2e5f0;--green:#22c55e;--red:#ef4444;--yellow:#f59e0b;
+  --gradient-start:#7c5cfc;--gradient-end:#a78bfa;
+  --radius:12px;--radius-sm:8px;--radius-xs:6px;
+  --shadow-sm:0 1px 3px rgba(0,0,0,.06);--shadow-md:0 4px 16px rgba(0,0,0,.08);--shadow-lg:0 12px 40px rgba(0,0,0,.12);
+  --glass:rgba(255,255,255,.7);--glass-border:rgba(255,255,255,.5);
+}
+[data-theme="dark"]{
+  --bg:#0d0f1a;--bg-panel:#12142a;--bg-hover:#1a1d38;--bg-active:#242850;
+  --bg-input:#1a1d38;--bg-code:#0a0c18;--bg-msg-user:#1a1838;
+  --text:#e2e4f0;--text-dim:#7a7fa8;--text-bright:#ffffff;
+  --accent:#a78bfa;--accent-hover:#b8a0ff;--accent-dim:rgba(167,139,250,.1);--accent-glow:rgba(167,139,250,.3);
+  --border:#252848;--green:#4ade80;--red:#f87171;--yellow:#fbbf24;
+  --gradient-start:#a78bfa;--gradient-end:#7c5cfc;
+  --shadow-sm:0 1px 3px rgba(0,0,0,.2);--shadow-md:0 4px 16px rgba(0,0,0,.3);--shadow-lg:0 12px 40px rgba(0,0,0,.4);
+  --glass:rgba(18,20,42,.8);--glass-border:rgba(37,40,72,.8);
+}
+html,body{height:100%;overflow:hidden}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans SC','PingFang SC',sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.7}
+::selection{background:var(--accent);color:#fff}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
+::-webkit-scrollbar-thumb:hover{background:var(--text-dim)}
+
+/* ===== Animated gradient background ===== */
+.app{display:flex;flex-direction:column;height:100vh;position:relative;overflow:hidden}
+.app::before{
+  content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;
+  background:radial-gradient(ellipse at 20% 20%,var(--accent-glow) 0%,transparent 50%),
+             radial-gradient(ellipse at 80% 80%,rgba(167,139,250,.12) 0%,transparent 50%);
+  animation:bgShift 20s ease-in-out infinite;pointer-events:none;z-index:0;
+}
+[data-theme="dark"] .app::before{opacity:.5}
+@keyframes bgShift{
+  0%,100%{transform:translate(0,0) rotate(0deg)}
+  33%{transform:translate(2%,-2%) rotate(1deg)}
+  66%{transform:translate(-1%,1%) rotate(-1deg)}
+}
+
+/* ===== Topbar ===== */
+.topbar{
+  display:flex;align-items:center;height:52px;padding:0 16px;
+  background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--glass-border);gap:10px;flex-shrink:0;z-index:10;
+  transition:background .3s;
+}
+.topbar .logo{display:flex;align-items:center;gap:8px;cursor:default}
+.topbar .logo-icon{
+  width:28px;height:28px;background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));
+  border-radius:8px;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 2px 8px var(--accent-glow);
+}
+.topbar .logo-icon svg{width:16px;height:16px;stroke:white;fill:none;stroke-width:2.5}
+.topbar .logo-text{font-weight:700;font-size:16px;color:var(--text-bright);letter-spacing:-.3px}
+.topbar .logo-text span{color:var(--accent)}
+.topbar .spacer{flex:1}
+.topbar .version-badge{
+  font-size:10px;padding:2px 8px;border-radius:20px;
+  background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));
+  color:#fff;font-weight:600;letter-spacing:.3px;
+}
+.topbar .model-select{
+  background:var(--bg-input);border:1px solid var(--border);color:var(--text);
+  font-family:inherit;font-size:13px;padding:6px 10px;border-radius:var(--radius-sm);
+  cursor:pointer;outline:none;transition:all .2s;
+}
+.topbar .model-select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.topbar .model-select option{background:var(--bg-panel);color:var(--text)}
+.topbar .provider-select{font-weight:600;color:var(--accent);border-color:var(--accent);background:var(--accent-dim)}
+.topbar .actions{display:flex;gap:6px}
+.icon-btn{
+  width:34px;height:34px;display:flex;align-items:center;justify-content:center;
+  border:1px solid var(--border);background:var(--bg-panel);color:var(--text);
+  cursor:pointer;border-radius:var(--radius-sm);font-size:16px;
+  transition:all .2s;position:relative;
+}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
+.icon-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* ===== Body ===== */
+.body{display:flex;flex:1;overflow:hidden;position:relative;z-index:1}
+
+/* ===== Conversation Panel ===== */
+.conv-panel{
+  width:260px;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-right:1px solid var(--glass-border);display:flex;flex-direction:column;flex-shrink:0;
+  transition:all .3s;
+}
+.conv-header{
+  padding:14px 16px;font-size:12px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;
+  border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-weight:600;
+}
+.conv-header button{
+  width:28px;height:28px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));
+  border:none;color:#fff;cursor:pointer;font-size:18px;font-family:inherit;
+  border-radius:var(--radius-sm);transition:all .2s;
+  box-shadow:0 2px 8px var(--accent-glow);
+}
+.conv-header button:hover{transform:scale(1.1);box-shadow:0 4px 16px var(--accent-glow)}
+.conv-list{flex:1;overflow-y:auto;padding:6px 0}
+.conv-item{
+  padding:10px 16px;cursor:pointer;display:flex;align-items:center;gap:10px;
+  border-left:3px solid transparent;font-size:13px;color:var(--text-dim);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .15s;
+  border-radius:0;
+}
+.conv-item:hover{background:var(--bg-hover);color:var(--text)}
+.conv-item.active{background:var(--accent-dim);color:var(--text-bright);border-left-color:var(--accent)}
+.conv-item .conv-icon{
+  width:32px;height:32px;border-radius:var(--radius-sm);background:var(--bg-hover);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;
+}
+.conv-item.active .conv-icon{background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));color:#fff}
+.conv-item .conv-title{flex:1;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.conv-item .del{
+  margin-left:auto;opacity:0;font-size:16px;flex-shrink:0;color:var(--text-dim);
+  width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-xs);
+}
+.conv-item:hover .del{opacity:1}
+.conv-item .del:hover{color:var(--red);background:rgba(239,68,68,.1)}
+
+/* ===== Chat Panel ===== */
+.chat-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.messages{flex:1;overflow-y:auto;padding:0;scroll-behavior:auto}
+
+/* ===== Messages ===== */
+.msg{padding:20px 28px;border-bottom:1px solid var(--border);animation:msgIn .3s cubic-bezier(.4,0,.2,1)}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.msg.user{background:var(--bg-msg-user)}
+.msg.assistant{background:transparent}
+.msg .msg-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.msg .msg-avatar{
+  width:28px;height:28px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;
+  font-size:14px;flex-shrink:0;
+}
+.msg.user .msg-avatar{background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));color:#fff;font-weight:700;font-size:12px}
+.msg.assistant .msg-avatar{background:var(--bg-hover);border:1px solid var(--border)}
+.msg .msg-info{display:flex;align-items:center;gap:8px;flex:1}
+.msg .msg-role{font-weight:600;font-size:13px;color:var(--text-bright)}
+.msg .msg-time{font-size:11px;color:var(--text-dim)}
+.msg .msg-actions{display:flex;gap:4px;opacity:0;transition:opacity .2s}
+.msg:hover .msg-actions{opacity:1}
+.msg .msg-actions button{
+  background:var(--bg-panel);border:1px solid var(--border);color:var(--text-dim);
+  cursor:pointer;font-size:12px;padding:4px 10px;border-radius:var(--radius-xs);
+  font-family:inherit;transition:all .15s;display:flex;align-items:center;gap:4px;
+}
+.msg .msg-actions button:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.msg-body{line-height:1.8;color:var(--text);word-break:break-word}
+.msg-body p{margin:8px 0}
+.msg-body p:first-child{margin-top:0}
+.msg-body p:last-child{margin-bottom:0}
+.msg-body ul,.msg-body ol{padding-left:24px;margin:8px 0}
+.msg-body li{margin:4px 0}
+.msg-body blockquote{border-left:3px solid var(--accent);padding-left:14px;color:var(--text-dim);margin:10px 0;font-style:italic}
+.msg-body a{color:var(--accent);text-decoration:none;font-weight:500}
+.msg-body a:hover{text-decoration:underline}
+
+/* Code blocks */
+.msg-body pre{
+  background:var(--bg-code);padding:0;border-radius:var(--radius);overflow:hidden;
+  margin:12px 0;border:1px solid rgba(255,255,255,.08);position:relative;
+  box-shadow:var(--shadow-md);
+}
+.msg-body .code-header{
+  display:flex;align-items:center;justify-content:space-between;padding:8px 14px;
+  background:rgba(255,255,255,.05);font-size:12px;color:rgba(255,255,255,.5);
+}
+.msg-body .code-header .lang-label{font-family:'SF Mono','Fira Code',monospace;text-transform:uppercase;letter-spacing:.5px}
+.msg-body .code-header button{
+  background:rgba(255,255,255,.1);border:none;color:rgba(255,255,255,.6);cursor:pointer;
+  font-size:12px;font-family:inherit;padding:3px 8px;border-radius:4px;transition:all .15s;
+}
+.msg-body .code-header button:hover{color:#fff;background:rgba(255,255,255,.2)}
+.msg-body pre code{
+  display:block;padding:14px 16px;font-family:'SF Mono','Fira Code','Cascadia Code','JetBrains Mono',Consolas,monospace;
+  font-size:13px;line-height:1.7;overflow-x:auto;color:#e2e4f0;
+}
+.msg-body p code{
+  background:var(--bg-hover);padding:2px 8px;border-radius:var(--radius-xs);
+  font-size:13px;font-family:'SF Mono','Fira Code',monospace;color:var(--accent);
+  border:1px solid var(--border);
+}
+.msg-body table{border-collapse:collapse;margin:10px 0;font-size:13px;border-radius:var(--radius-sm);overflow:hidden}
+.msg-body th,.msg-body td{border:1px solid var(--border);padding:8px 14px}
+.msg-body th{background:var(--bg-hover);font-weight:600}
+.msg-body h1,.msg-body h2,.msg-body h3{margin:16px 0 8px;color:var(--text-bright)}
+.msg-body h1{font-size:22px}
+.msg-body h2{font-size:19px}
+.msg-body h3{font-size:17px}
+.msg-body img{max-width:100%;border-radius:var(--radius)}
+
+/* Cost / meta */
+.msg-meta{text-align:right;font-size:11px;color:var(--text-dim);margin-top:6px;opacity:.6;display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.msg-meta .tag{
+  padding:1px 6px;border-radius:4px;background:var(--bg-hover);font-size:10px;
+  text-transform:uppercase;letter-spacing:.3px;
+}
+
+/* Streaming cursor */
+.streaming-cursor::after{content:'';display:inline-block;width:7px;height:16px;background:var(--accent);margin-left:2px;vertical-align:text-bottom;animation:cursorBlink .8s infinite;border-radius:1px}
+@keyframes cursorBlink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* Thinking */
+.thinking-bar{padding:20px 28px;color:var(--text-dim);font-size:14px;display:flex;align-items:center;gap:10px;animation:fadeIn .3s}
+.thinking-dots{display:inline-flex;gap:4px}
+.thinking-dots span{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:thinkPulse 1.4s infinite both}
+.thinking-dots span:nth-child(2){animation-delay:.2s}
+.thinking-dots span:nth-child(3){animation-delay:.4s}
+@keyframes thinkPulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+
+/* ===== Welcome Page ===== */
+.welcome{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  color:var(--text-dim);padding:40px;position:relative;
+}
+.welcome .hero-section{text-align:center;max-width:520px}
+.welcome .hero-icon{
+  width:72px;height:72px;margin:0 auto 16px;
+  background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));
+  border-radius:20px;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 8px 32px var(--accent-glow);
+  animation:heroFloat 3s ease-in-out infinite;
+}
+@keyframes heroFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.welcome .hero-icon svg{width:36px;height:36px;stroke:white;fill:none;stroke-width:2}
+.welcome h2{font-size:26px;color:var(--text-bright);font-weight:800;margin-bottom:8px;letter-spacing:-.5px}
+.welcome h2 span{background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.welcome .subtitle{font-size:15px;color:var(--text-dim);max-width:440px;margin:0 auto;line-height:1.7}
+.welcome .feature-grid{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:28px;width:100%;max-width:420px;
+}
+.welcome .feature-card{
+  padding:16px;background:var(--bg-panel);border:1px solid var(--border);border-radius:var(--radius);
+  text-align:left;transition:all .2s;cursor:default;
+}
+.welcome .feature-card:hover{border-color:var(--accent);box-shadow:0 4px 20px var(--accent-glow);transform:translateY(-2px)}
+.welcome .feature-card .fc-icon{
+  width:36px;height:36px;border-radius:var(--radius-sm);background:var(--accent-dim);
+  display:flex;align-items:center;justify-content:center;margin-bottom:8px;
+}
+.welcome .feature-card .fc-icon svg{width:18px;height:18px;stroke:var(--accent);fill:none;stroke-width:2}
+.welcome .feature-card .fc-title{font-size:13px;font-weight:600;color:var(--text-bright)}
+.welcome .feature-card .fc-desc{font-size:12px;color:var(--text-dim);margin-top:2px}
+.welcome .powered-by{margin-top:28px;font-size:12px;color:var(--text-dim);opacity:.6}
+.welcome .powered-by span{color:var(--accent);font-weight:600}
+
+/* ===== Status float ===== */
+.status-float{
+  display:flex;align-items:center;gap:8px;padding:8px 18px;
+  background:var(--glass);backdrop-filter:blur(12px);border-top:1px solid var(--glass-border);
+  font-size:13px;color:var(--text-dim);flex-shrink:0;animation:slideDown .2s ease;z-index:5;
+}
+.status-float .dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex-shrink:0}
+.status-float .dot.error{background:var(--red)}
+.status-float .dot.thinking{background:var(--accent);animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:.4;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+@keyframes slideDown{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+
+/* ===== Input Bar ===== */
+.input-bar{
+  padding:14px 20px 16px;
+  background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-top:1px solid var(--glass-border);flex-shrink:0;position:relative;z-index:5;
+}
+.input-wrap{
+  display:flex;gap:10px;align-items:flex-end;
+  max-width:800px;margin:0 auto;
+}
+.input-wrap textarea{
+  flex:1;background:var(--bg-input);border:1.5px solid var(--border);border-radius:var(--radius);
+  color:var(--text);font-family:inherit;font-size:15px;padding:12px 16px;
+  resize:none;min-height:46px;max-height:160px;line-height:1.5;outline:none;
+  transition:all .2s;
+}
+.input-wrap textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.input-wrap textarea::placeholder{color:var(--text-dim)}
+.input-wrap .stop-btn{
+  padding:12px 20px;background:var(--red);color:#fff;border:none;
+  border-radius:var(--radius);cursor:pointer;font-family:inherit;font-size:14px;
+  flex-shrink:0;font-weight:600;transition:all .2s;
+}
+.input-wrap .stop-btn:hover{opacity:.9;transform:scale(1.02)}
+.input-wrap .send-btn{
+  padding:12px 22px;
+  background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));
+  color:#fff;border:none;border-radius:var(--radius);cursor:pointer;
+  font-family:inherit;font-size:14px;flex-shrink:0;font-weight:600;
+  transition:all .2s;box-shadow:0 2px 8px var(--accent-glow);
+  display:flex;align-items:center;gap:6px;
+}
+.input-wrap .send-btn:hover{transform:scale(1.02);box-shadow:0 4px 16px var(--accent-glow)}
+.input-wrap .send-btn:disabled{opacity:.3;cursor:not-allowed;transform:none;box-shadow:none}
+.input-wrap .send-btn svg{width:16px;height:16px}
+.input-hint{text-align:center;font-size:11px;color:var(--text-dim);margin-top:8px;opacity:.4}
+
+/* ===== Settings Modal ===== */
+.modal-mask{
+  position:fixed;inset:0;background:rgba(0,0,0,.4);backdrop-filter:blur(4px);
+  display:flex;align-items:center;justify-content:center;z-index:100;animation:fadeIn .2s;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal-box{
+  background:var(--bg-panel);border-radius:16px;width:92%;max-width:500px;
+  border:1px solid var(--border);box-shadow:var(--shadow-lg);animation:modalIn .25s cubic-bezier(.4,0,.2,1);
+  overflow:hidden;
+}
+@keyframes modalIn{from{opacity:0;transform:scale(.95) translateY(-10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.modal-head{
+  padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;
+}
+.modal-head h3{font-size:17px;font-weight:700;color:var(--text-bright)}
+.modal-head button{
+  width:32px;height:32px;display:flex;align-items:center;justify-content:center;
+  background:none;border:1px solid var(--border);color:var(--text-dim);cursor:pointer;
+  font-size:18px;border-radius:var(--radius-sm);transition:all .15s;
+}
+.modal-head button:hover{background:var(--bg-hover);color:var(--text)}
+.modal-body{padding:24px}
+.modal-body label{display:block;font-size:13px;color:var(--text-dim);margin-bottom:6px;font-weight:600}
+.modal-body input[type="password"],.modal-body input[type="text"],.modal-body select{
+  width:100%;background:var(--bg-input);border:1.5px solid var(--border);color:var(--text);
+  font-family:inherit;font-size:14px;padding:10px 14px;border-radius:var(--radius-sm);
+  outline:none;transition:all .2s;
+}
+.modal-body input:focus,.modal-body select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.modal-body .hint{font-size:12px;color:var(--text-dim);margin-top:6px;line-height:1.6}
+.modal-body .api-status{
+  margin-top:12px;padding:10px 14px;border-radius:var(--radius-sm);font-size:13px;
+  display:flex;align-items:center;gap:8px;font-weight:500;
+}
+.modal-body .api-status.ok{background:rgba(34,197,94,.08);color:var(--green);border:1px solid rgba(34,197,94,.15)}
+.modal-body .api-status.err{background:rgba(239,68,68,.08);color:var(--red);border:1px solid rgba(239,68,68,.15)}
+.modal-body .section-divider{margin-top:20px;padding-top:20px;border-top:1px solid var(--border)}
+.modal-foot{padding:16px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.modal-foot button{
+  padding:10px 20px;border-radius:var(--radius-sm);font-family:inherit;font-size:13px;
+  cursor:pointer;border:1px solid var(--border);font-weight:600;transition:all .2s;
+}
+.modal-foot .btn-primary{
+  background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));
+  color:#fff;border:none;box-shadow:0 2px 8px var(--accent-glow);
+}
+.modal-foot .btn-primary:hover{transform:scale(1.02);box-shadow:0 4px 16px var(--accent-glow)}
+.modal-foot .btn-secondary{background:var(--bg-hover);color:var(--text)}
+.modal-foot .btn-secondary:hover{background:var(--bg-active)}
+
+/* ===== No API Key Banner ===== */
+.no-key-banner{
+  text-align:center;padding:14px 20px;
+  background:linear-gradient(135deg,var(--accent-dim),rgba(167,139,250,.08));
+  color:var(--accent);font-size:13px;cursor:pointer;
+  border-top:1px solid var(--border);font-weight:500;
+  transition:all .2s;
+}
+.no-key-banner:hover{background:linear-gradient(135deg,rgba(124,92,252,.12),rgba(167,139,250,.15))}
+
+/* ===== Toast ===== */
+.toast{
+  position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);
+  padding:10px 20px;background:var(--text-bright);color:var(--bg);border-radius:var(--radius);
+  font-size:13px;font-weight:500;z-index:200;opacity:0;transition:all .3s;pointer-events:none;
+  box-shadow:var(--shadow-lg);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ===== Responsive ===== */
+@media(max-width:768px){
+  .conv-panel{position:fixed;left:-280px;top:0;bottom:0;z-index:50;transition:left .3s cubic-bezier(.4,0,.2,1);box-shadow:var(--shadow-lg)}
+  .conv-panel.open{left:0}
+  .mobile-toggle{display:flex!important}
+  .mobile-overlay{display:block!important}
+  .msg{padding:14px 18px}
+  .topbar .version-badge{display:none}
+  .welcome .feature-grid{grid-template-columns:1fr;max-width:300px}
+  .input-wrap textarea{font-size:16px}
+}
+.mobile-toggle{
+  display:none;align-items:center;justify-content:center;
+  width:34px;height:34px;border:none;background:none;color:var(--text);
+  cursor:pointer;border-radius:var(--radius-sm);font-size:20px;
+}
+.mobile-toggle:hover{background:var(--bg-hover)}
+.mobile-overlay{
+  display:none;position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:45;
+  backdrop-filter:blur(2px);
+}
+</style>
+</head>
+<body>
+
+<div id="app" class="app">
+  <!-- Mobile overlay -->
+  <div class="mobile-overlay" v-if="convPanelOpen" @click="convPanelOpen=false"></div>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <button class="mobile-toggle" @click="convPanelOpen=!convPanelOpen">
+      <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </div>
+      <div class="logo-text">Nexus<span>Chat</span></div>
+    </div>
+    <div class="spacer"></div>
+    <span class="version-badge">v2.0</span>
+    <select class="model-select provider-select" v-model="selectedProvider" @change="onProviderChange">
+      <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.name }}</option>
+    </select>
+    <select class="model-select" v-model="selectedModel" @change="saveSettings">
+      <option v-for="m in currentModels" :key="m.id" :value="m.id">{{ m.name }}</option>
+    </select>
+    <div class="actions">
+      <button class="icon-btn" @click="openSettings" :title="t('settings')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button class="icon-btn" @click="toggleLocale" :title="locale==='en'?'中文':'English'" style="font-size:12px;font-weight:700;letter-spacing:-.5px">
+        {{ locale==='en'?'中':'EN' }}
+      </button>
+      <button class="icon-btn" @click="toggleTheme" :title="isDark?t('lightMode'):t('darkMode')">
+        <svg v-if="isDark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        <svg v-else viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="body">
+    <!-- Conversation panel -->
+    <nav class="conv-panel" :class="{open:convPanelOpen}">
+      <div class="conv-header">
+        <span>{{ t('conversations') }}</span>
+        <button @click="addConv" :title="t('newChat')">+</button>
+      </div>
+      <div class="conv-list" @click="convPanelOpen=false">
+        <div v-for="(c,i) in convs" :key="c.id"
+             class="conv-item" :class="{active:activeId===c.id}"
+             @click="switchConv(c.id)">
+          <div class="conv-icon">{{ c.title&&c.title.length>0 ? c.title.charAt(0).toUpperCase() : '?' }}</div>
+          <span class="conv-title">{{ c.title||(t('chat')+' '+(i+1)) }}</span>
+          <span class="del" @click.stop="closeConv(c.id)" v-if="convs.length>1">&times;</span>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Chat panel -->
+    <main class="chat-panel">
+      <div class="messages" ref="msgBox">
+        <!-- Welcome -->
+        <div v-if="curMsgs.length===0&&!streaming&&!loading" class="welcome">
+          <div class="hero-section">
+            <div class="hero-icon">
+              <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5" stroke-linecap="round" stroke-linejoin="round"/><line x1="12" y1="19" x2="20" y2="19" stroke-linecap="round"/></svg>
+            </div>
+            <h2>Nexus<span>Chat</span></h2>
+            <p class="subtitle">{{ t('subtitle') }}</p>
+            <div class="feature-grid">
+              <div class="feature-card">
+                <div class="fc-icon">
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                </div>
+                <div class="fc-title">{{ t('fcProviders') }}</div>
+                <div class="fc-desc">{{ t('fcProvidersDesc') }}</div>
+              </div>
+              <div class="feature-card">
+                <div class="fc-icon">
+                  <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                </div>
+                <div class="fc-title">{{ t('fcStreaming') }}</div>
+                <div class="fc-desc">{{ t('fcStreamingDesc') }}</div>
+              </div>
+              <div class="feature-card">
+                <div class="fc-icon">
+                  <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                </div>
+                <div class="fc-title">{{ t('fcStorage') }}</div>
+                <div class="fc-desc">{{ t('fcStorageDesc') }}</div>
+              </div>
+              <div class="feature-card">
+                <div class="fc-icon">
+                  <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                </div>
+                <div class="fc-title">{{ t('fcUI') }}</div>
+                <div class="fc-desc">{{ t('fcUIDesc') }}</div>
+              </div>
+            </div>
+            <div class="powered-by">{{ t('poweredBy') }} <span>EdgeOne Pages</span></div>
+          </div>
+        </div>
+
+        <!-- History messages -->
+        <div v-for="(m,i) in curMsgs" :key="m.id||i" class="msg" :class="m.role">
+          <div class="msg-header">
+            <div class="msg-info">
+              <div class="msg-avatar" v-if="m.role==='user'">U</div>
+              <div class="msg-avatar" v-else>
+                <svg viewBox="0 0 24 24" width="14" height="14" stroke="var(--accent)" fill="none" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              </div>
+              <span class="msg-role">{{ m.role==='user'?'You':'AI' }}</span>
+              <span class="msg-time" v-if="m.ts">{{ formatTime(m.ts) }}</span>
+            </div>
+            <div class="msg-actions" v-if="m.role==='assistant'">
+              <button @click="regenerate(i)" :title="t('regenerate')">
+                <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" fill="none" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                {{ t('redo') }}
+              </button>
+              <button @click="copyMsg(m.content)" :title="t('copy')">
+                <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" fill="none" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                {{ t('copy') }}
+              </button>
+            </div>
+          </div>
+          <div class="msg-body" v-html="renderMd(m.content)"></div>
+          <div class="msg-meta" v-if="m.duration">
+            <span class="tag">{{ (m.provider||'claude') }}</span>
+            <span>{{ m.duration }}</span>
+          </div>
+        </div>
+
+        <!-- Streaming output -->
+        <div v-if="streaming" class="msg assistant">
+          <div class="msg-header">
+            <div class="msg-info">
+              <div class="msg-avatar">
+                <svg viewBox="0 0 24 24" width="14" height="14" stroke="var(--accent)" fill="none" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              </div>
+              <span class="msg-role">AI</span>
+            </div>
+          </div>
+          <div class="msg-body streaming-cursor" v-html="renderMd(streaming)"></div>
+        </div>
+
+        <!-- Thinking -->
+        <div v-if="loading&&!streaming" class="thinking-bar">
+          <div class="thinking-dots"><span></span><span></span><span></span></div>
+          <span>{{ t('isThinking', {name: currentProviderInfo.name}) }}</span>
+        </div>
+
+        <div ref="scrollAnchor"></div>
+      </div>
+
+      <!-- Status float -->
+      <div class="status-float" v-if="loading||statusText">
+        <span class="dot" :class="{error:statusError,thinking:loading}"></span>
+        <span>{{ statusText }}</span>
+      </div>
+
+      <!-- No API Key banner -->
+      <div class="no-key-banner" v-if="!hasApiKey" @click="openSettings">
+        {{ t('clickSetKey', {name: currentProviderInfo.name}) }}
+      </div>
+
+      <!-- Input -->
+      <div class="input-bar">
+        <div class="input-wrap">
+          <textarea v-model="input" :placeholder="hasApiKey?t('typeMessage'):t('setKeyFirst')"
+                    @keydown="onKey" :disabled="loading||!hasApiKey" rows="1" ref="inputArea"></textarea>
+          <button v-if="loading" class="stop-btn" @click="stopGeneration">{{ t('stop') }}</button>
+          <button v-else class="send-btn" @click="send" :disabled="loading||!input.trim()||!hasApiKey">
+            {{ t('send') }}
+            <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+        <div class="input-hint">{{ t('enterToSend') }} · NexusChat v2.0 · Multi-Model</div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" :class="{show:toastVisible}">{{ toastText }}</div>
+
+  <!-- Settings modal -->
+  <div class="modal-mask" v-if="showSettings" @click.self="showSettings=false">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>{{ t('settings') }}</h3>
+        <button @click="showSettings=false">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label>{{ t('modelProvider') }}</label>
+        <select class="model-select" v-model="settingsProvider" @change="onSettingsProviderChange" style="width:100%;margin-bottom:16px;padding:10px 14px">
+          <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </select>
+
+        <label>{{ t('apiKey', {name: settingsProviderInfo.name}) }}</label>
+        <input type="password" v-model="apiKeyInput" :placeholder="settingsProviderInfo.keyHint" @keyup.enter="saveApiKey">
+        <div class="hint">{{ t('keyStoredLocally') }}</div>
+
+        <!-- Custom base URL -->
+        <div v-if="settingsProvider==='custom'" style="margin-top:14px">
+          <label>{{ t('customEndpoint') }}</label>
+          <input type="text" v-model="customBaseUrl" placeholder="https://your-api.com/v1/chat/completions">
+          <div class="hint">{{ t('customEndpointHint') }}</div>
+        </div>
+
+        <div class="api-status ok" v-if="settingsProviderKey&&!apiCheckLoading">
+          <span>✓</span> {{ t('keyConfigured', {name: settingsProviderInfo.name}) }}
+        </div>
+        <div class="api-status err" v-if="!settingsProviderKey">
+          <span>!</span> {{ t('enterKey', {name: settingsProviderInfo.name}) }}
+        </div>
+
+        <div class="section-divider">
+          <label>{{ t('defaultModel', {name: settingsProviderInfo.name}) }}</label>
+          <select class="model-select" v-model="settingsModel" style="width:100%;margin-top:6px">
+            <option v-for="m in settingsModels" :key="m.id" :value="m.id">{{ m.name }} — {{ m.desc }}</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn-secondary" @click="showSettings=false">{{ t('cancel') }}</button>
+        <button class="btn-primary" @click="saveApiKey">{{ t('save') }}</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const {createApp,ref,reactive,computed,nextTick,onMounted,watch}=Vue;
+
+// ==================== i18n ====================
+const I18N = {
+  en: {
+    conversations: 'Conversations',
+    chat: 'Chat',
+    newChat: 'New Chat',
+    settings: 'Settings',
+    darkMode: 'Dark Mode',
+    lightMode: 'Light Mode',
+    send: 'Send',
+    stop: 'Stop',
+    cancel: 'Cancel',
+    save: 'Save',
+    copy: 'Copy',
+    copied: 'Copied!',
+    redo: 'Redo',
+    regenerate: 'Regenerate',
+    typeMessage: 'Type a message...',
+    setKeyFirst: 'Set API Key first',
+    clickSetKey: 'Click to set your {name} API Key to start chatting →',
+    enterToSend: 'Enter to send · Shift+Enter for new line',
+    modelProvider: 'Model Provider',
+    apiKey: '{name} API Key',
+    customEndpoint: 'Custom API Endpoint',
+    customEndpointHint: 'Enter your OpenAI-compatible API endpoint URL.',
+    defaultModel: 'Default Model ({name})',
+    keyStoredLocally: 'Your API Key is stored locally in your browser (localStorage) only. Each provider\'s key is stored independently. Keys are never sent to any third-party server.',
+    keyConfigured: '{name} API Key is configured',
+    enterKey: 'Enter your {name} API Key',
+    isThinking: '{name} is thinking...',
+    ready: 'Ready',
+    generating: 'Generating...',
+    done: 'Done',
+    stopped: 'Stopped',
+    requestFailed: 'Request failed',
+    copiedToClipboard: 'Copied to clipboard',
+    apiSaved: 'API Key saved',
+    apiRemoved: 'API Key removed',
+    subtitle: 'Multi-model AI chat client with real-time streaming. Supports Claude, DeepSeek, GLM, Qwen, Moonshot and more — all in one beautiful interface.',
+    fcProviders: '7 Providers',
+    fcProvidersDesc: 'Claude, DeepSeek, GLM, Qwen, Moonshot, Doubao, Custom',
+    fcStreaming: 'Real-time Streaming',
+    fcStreamingDesc: 'SSE streaming with live output rendering',
+    fcStorage: 'Persistent Storage',
+    fcStorageDesc: 'IndexedDB powered message persistence',
+    fcUI: 'Beautiful UI',
+    fcUIDesc: 'Dark/light themes with glass morphism',
+    poweredBy: 'Powered by',
+    lang: 'EN',
+  },
+  zh: {
+    conversations: '会话列表',
+    chat: '对话',
+    newChat: '新对话',
+    settings: '设置',
+    darkMode: '深色模式',
+    lightMode: '浅色模式',
+    send: '发送',
+    stop: '停止',
+    cancel: '取消',
+    save: '保存',
+    copy: '复制',
+    copied: '已复制!',
+    redo: '重试',
+    regenerate: '重新生成',
+    typeMessage: '输入消息...',
+    setKeyFirst: '请先设置 API Key',
+    clickSetKey: '点击设置 {name} API Key 开始对话 →',
+    enterToSend: 'Enter 发送 · Shift+Enter 换行',
+    modelProvider: '模型服务商',
+    apiKey: '{name} API Key',
+    customEndpoint: '自定义 API 地址',
+    customEndpointHint: '输入兼容 OpenAI 格式的 API 端点地址。',
+    defaultModel: '默认模型 ({name})',
+    keyStoredLocally: '您的 API Key 仅存储在浏览器本地 (localStorage)。每个服务商的 Key 独立存储，不会发送到任何第三方服务器。',
+    keyConfigured: '{name} API Key 已配置',
+    enterKey: '请输入 {name} API Key',
+    isThinking: '{name} 思考中...',
+    ready: '就绪',
+    generating: '生成中...',
+    done: '完成',
+    stopped: '已停止',
+    requestFailed: '请求失败',
+    copiedToClipboard: '已复制到剪贴板',
+    apiSaved: 'API Key 已保存',
+    apiRemoved: 'API Key 已移除',
+    subtitle: '多模型 AI 聊天客户端，支持实时流式输出。Claude、DeepSeek、GLM、Qwen、Moonshot 等多种模型，一个界面全部搞定。',
+    fcProviders: '7 大服务商',
+    fcProvidersDesc: 'Claude、DeepSeek、GLM、Qwen、Moonshot、豆包、自定义',
+    fcStreaming: '实时流式输出',
+    fcStreamingDesc: 'SSE 流式传输，实时渲染输出',
+    fcStorage: '本地持久存储',
+    fcStorageDesc: '基于 IndexedDB 的消息持久化',
+    fcUI: '精美界面',
+    fcUIDesc: '深色/浅色主题，毛玻璃设计',
+    poweredBy: '由以下平台提供支持',
+    lang: '中',
+  }
+};
+
+// ==================== Provider & Models ====================
+const PROVIDERS = [
+  { id: 'anthropic', name: 'Anthropic Claude', keyHint: 'sk-ant-...', baseUrl: '' },
+  { id: 'deepseek', name: 'DeepSeek', keyHint: 'sk-...', baseUrl: 'https://api.deepseek.com/chat/completions' },
+  { id: 'zhipu', name: 'Zhipu GLM', keyHint: 'your_zhipu_key', baseUrl: 'https://open.bigmodel.cn/api/paas/v4/chat/completions' },
+  { id: 'qwen', name: 'Alibaba Qwen', keyHint: 'sk-...', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions' },
+  { id: 'moonshot', name: 'Moonshot', keyHint: 'sk-...', baseUrl: 'https://api.moonshot.cn/v1/chat/completions' },
+  { id: 'doubao', name: 'ByteDance Doubao', keyHint: 'your_doubao_key', baseUrl: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions' },
+  { id: 'custom', name: 'Custom (OpenAI-compat)', keyHint: 'sk-...', baseUrl: '' },
+];
+
+const MODELS_MAP = {
+  anthropic: [
+    { id: 'claude-sonnet-4-20250514', name: 'Claude Sonnet 4', desc: 'Best balance, daily use' },
+    { id: 'claude-haiku-3-5-20241022', name: 'Claude Haiku 3.5', desc: 'Fast, simple tasks' },
+    { id: 'claude-opus-4-20250514', name: 'Claude Opus 4', desc: 'Most capable, complex tasks' },
+  ],
+  deepseek: [
+    { id: 'deepseek-chat', name: 'DeepSeek V3', desc: 'General purpose, best value' },
+    { id: 'deepseek-reasoner', name: 'DeepSeek R1', desc: 'Reasoning enhanced, math/code' },
+  ],
+  zhipu: [
+    { id: 'glm-4-plus', name: 'GLM-4 Plus', desc: 'Flagship, strongest overall' },
+    { id: 'glm-4-flash', name: 'GLM-4 Flash', desc: 'Free tier, fast' },
+    { id: 'glm-4-long', name: 'GLM-4 Long', desc: '128K context window' },
+  ],
+  qwen: [
+    { id: 'qwen-plus', name: 'Qwen Plus', desc: 'Balanced, recommended' },
+    { id: 'qwen-turbo', name: 'Qwen Turbo', desc: 'Fast, low cost' },
+    { id: 'qwen-max', name: 'Qwen Max', desc: 'Flagship, most capable' },
+  ],
+  moonshot: [
+    { id: 'moonshot-v1-128k', name: 'Moonshot V1 128K', desc: 'Long context, 128K window' },
+    { id: 'moonshot-v1-8k', name: 'Moonshot V1 8K', desc: 'Standard context, fast' },
+  ],
+  doubao: [
+    { id: 'doubao-pro-4k', name: 'Doubao Pro 4K', desc: 'Standard model' },
+    { id: 'doubao-pro-32k', name: 'Doubao Pro 32K', desc: 'Long text model' },
+  ],
+  custom: [],
+};
+
+// ==================== IndexedDB ====================
+const DB_NAME='nexuschat';const DB_VER=1;
+let db=null;
+
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    if(db)return resolve(db);
+    const req=indexedDB.open(DB_NAME,DB_VER);
+    req.onupgradeneeded=e=>{
+      const d=e.target.result;
+      if(!d.objectStoreNames.contains('conversations')){
+        const cs=d.createObjectStore('conversations',{keyPath:'id'});
+        cs.createIndex('updatedAt','updatedAt');
+      }
+      if(!d.objectStoreNames.contains('messages')){
+        const ms=d.createObjectStore('messages',{keyPath:'id'});
+        ms.createIndex('convId','convId');
+        ms.createIndex('order','order');
+      }
+    };
+    req.onsuccess=e=>{db=e.target.result;resolve(db);};
+    req.onerror=e=>reject(e.target.error);
+  });
+}
+
+async function dbGetAll(store){
+  const d=await openDB();
+  return new Promise((resolve,reject)=>{
+    const tx=d.transaction(store,'readonly');
+    const s=tx.objectStore(store);
+    const req=s.getAll();
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+
+async function dbPut(store,data){
+  const d=await openDB();
+  return new Promise((resolve,reject)=>{
+    const tx=d.transaction(store,'readwrite');
+    tx.objectStore(store).put(data);
+    tx.oncomplete=()=>resolve();
+    tx.onerror=()=>reject(tx.error);
+  });
+}
+
+async function dbDelete(store,key){
+  const d=await openDB();
+  return new Promise((resolve,reject)=>{
+    const tx=d.transaction(store,'readwrite');
+    tx.objectStore(store).delete(key);
+    tx.oncomplete=()=>resolve();
+    tx.onerror=()=>reject(tx.error);
+  });
+}
+
+// ==================== App ====================
+createApp({
+  setup(){
+    const convs=ref([]);
+    const activeId=ref(null);
+    const input=ref('');
+    const loading=ref(false);
+    const streaming=ref('');
+    const statusText=ref('');
+    const statusError=ref(false);
+    const msgBox=ref(null);
+    const scrollAnchor=ref(null);
+    const inputArea=ref(null);
+    const isDark=ref(localStorage.getItem('nexuschat_theme')==='dark');
+    const selectedProvider=ref(localStorage.getItem('nexuschat_provider')||'anthropic');
+    const selectedModel=ref(localStorage.getItem('nexuschat_model_'+selectedProvider.value)||'claude-sonnet-4-20250514');
+    const providers=PROVIDERS;
+    const models=MODELS_MAP;
+    const settingsProvider=ref(selectedProvider.value);
+    const settingsModel=ref(selectedModel.value);
+    const customBaseUrl=ref(localStorage.getItem('nexuschat_custom_baseurl')||'');
+    const apiKeyInput=ref('');
+    const showSettings=ref(false);
+    const apiCheckLoading=ref(false);
+    const convPanelOpen=ref(false);
+    const toastVisible=ref(false);
+    const toastText=ref('');
+    const locale=ref(localStorage.getItem('nexuschat_locale')||'en');
+
+    // i18n helper
+    function t(key, params){
+      let text=(I18N[locale.value]||I18N.en)[key]||(I18N.en[key])||key;
+      if(params){for(const[k,v] of Object.entries(params)){text=text.replace('{'+k+'}',v)}}
+      return text;
+    }
+    function toggleLocale(){
+      locale.value=locale.value==='en'?'zh':'en';
+      localStorage.setItem('nexuschat_locale',locale.value);
+    }
+
+    // Toast
+    let toastTimer=null;
+    function showToast(msg){
+      toastText.value=msg;toastVisible.value=true;
+      clearTimeout(toastTimer);
+      toastTimer=setTimeout(()=>{toastVisible.value=false},2000);
+    }
+
+    const currentModels=computed(()=>MODELS_MAP[selectedProvider.value]||[]);
+    const settingsModels=computed(()=>MODELS_MAP[settingsProvider.value]||[]);
+
+    const keyCache=reactive({});
+    function loadKeyCache(provider){
+      if(!keyCache[provider]) keyCache[provider]=localStorage.getItem('nexuschat_api_key_'+provider)||'';
+    }
+
+    const currentProviderInfo=computed(()=>PROVIDERS.find(p=>p.id===selectedProvider.value)||PROVIDERS[0]);
+    const settingsProviderInfo=computed(()=>PROVIDERS.find(p=>p.id===settingsProvider.value)||PROVIDERS[0]);
+    const currentProviderKey=computed(()=>{loadKeyCache(selectedProvider.value);return keyCache[selectedProvider.value]||''});
+    const settingsProviderKey=computed(()=>{loadKeyCache(settingsProvider.value);return keyCache[settingsProvider.value]||''});
+
+    const hasApiKey=computed(()=>{
+      const key=currentProviderKey.value;
+      if(selectedProvider.value==='anthropic') return key.startsWith('sk-ant-');
+      return key.length>0;
+    });
+
+    let abortController=null;
+    let convCounter=0;
+    let autoScroll=true;
+
+    const curMsgs=computed(()=>{
+      const c=convs.value.find(x=>x.id===activeId.value);
+      return c?c.messages:[];
+    });
+
+    // Format time
+    function formatTime(ts){
+      const d=new Date(ts);
+      const h=d.getHours().toString().padStart(2,'0');
+      const m=d.getMinutes().toString().padStart(2,'0');
+      return h+':'+m;
+    }
+
+    // ==================== Persistence ====================
+    async function loadFromDB(){
+      try{
+        await openDB();
+        const allConvs=await dbGetAll('conversations');
+        const allMsgs=await dbGetAll('messages');
+        if(allConvs.length===0){
+          const id=Date.now();
+          convCounter=id;
+          const c={id,title:t('newChat'),messages:[],createdAt:Date.now(),updatedAt:Date.now()};
+          convs.value=[c];
+          activeId.value=id;
+          await dbPut('conversations',c);
+        }else{
+          allConvs.sort((a,b)=>a.updatedAt-b.updatedAt);
+          convs.value=allConvs.map(c=>({...c,messages:[]}));
+          for(const msg of allMsgs){
+            const c=convs.value.find(x=>x.id===msg.convId);
+            if(c)c.messages.push(msg);
+          }
+          for(const c of convs.value){
+            c.messages.sort((a,b)=>(a.order||0)-(b.order||0));
+          }
+          activeId.value=allConvs[allConvs.length-1].id;
+          convCounter=Math.max(...allConvs.map(c=>c.id));
+        }
+      }catch(e){
+        console.error('IndexedDB load failed:',e);
+        const id=Date.now();
+        convs.value=[{id,title:t('newChat'),messages:[]}];
+        activeId.value=id;
+      }
+    }
+
+    function persistConv(conv){
+      if(!conv)return;
+      dbPut('conversations',{id:conv.id,title:conv.title,createdAt:conv.createdAt||Date.now(),updatedAt:Date.now()}).catch(console.error);
+    }
+
+    function persistMsg(convId,msg){dbPut('messages',msg).catch(console.error)}
+
+    // ==================== Theme ====================
+    function toggleTheme(){
+      isDark.value=!isDark.value;
+      document.documentElement.setAttribute('data-theme',isDark.value?'dark':'light');
+      localStorage.setItem('nexuschat_theme',isDark.value?'dark':'light');
+    }
+
+    function saveSettings(){
+      localStorage.setItem('nexuschat_provider',selectedProvider.value);
+      localStorage.setItem('nexuschat_model_'+selectedProvider.value,selectedModel.value);
+      if(selectedProvider.value==='custom'&&customBaseUrl.value){
+        localStorage.setItem('nexuschat_custom_baseurl',customBaseUrl.value);
+      }
+    }
+
+    // ==================== Settings ====================
+    function openSettings(){
+      settingsProvider.value=selectedProvider.value;
+      settingsModel.value=selectedModel.value;
+      apiKeyInput.value=currentProviderKey.value;
+      showSettings.value=true;
+    }
+    function onSettingsProviderChange(){
+      apiKeyInput.value=localStorage.getItem('nexuschat_api_key_'+settingsProvider.value)||'';
+      const savedModel=localStorage.getItem('nexuschat_model_'+settingsProvider.value);
+      const models=MODELS_MAP[settingsProvider.value]||[];
+      if(savedModel&&models.find(m=>m.id===savedModel)) settingsModel.value=savedModel;
+      else if(models.length>0) settingsModel.value=models[0].id;
+    }
+    function saveApiKey(){
+      const key=apiKeyInput.value.trim();
+      const p=settingsProvider.value;
+      if(key){localStorage.setItem('nexuschat_api_key_'+p,key);keyCache[p]=key}
+      else{localStorage.removeItem('nexuschat_api_key_'+p);keyCache[p]=''}
+      localStorage.setItem('nexuschat_model_'+p,settingsModel.value);
+      if(p==='custom'&&customBaseUrl.value) localStorage.setItem('nexuschat_custom_baseurl',customBaseUrl.value);
+      selectedProvider.value=p;
+      selectedModel.value=settingsModel.value;
+      saveSettings();
+      showSettings.value=false;
+      showToast(key?t('apiSaved'):t('apiRemoved'));
+    }
+
+    function onProviderChange(){
+      const models=MODELS_MAP[selectedProvider.value]||[];
+      const savedModel=localStorage.getItem('nexuschat_model_'+selectedProvider.value);
+      if(savedModel&&models.find(m=>m.id===savedModel)) selectedModel.value=savedModel;
+      else if(models.length>0) selectedModel.value=models[0].id;
+      saveSettings();
+    }
+
+    // ==================== Conversation management ====================
+    function addConv(){
+      convCounter++;
+      const id=convCounter;
+      const c={id,title:t('newChat'),messages:[],createdAt:Date.now(),updatedAt:Date.now()};
+      convs.value.push(c);
+      activeId.value=id;
+      persistConv(c);
+      nextTick(()=>inputArea.value?.focus());
+    }
+
+    function switchConv(id){
+      activeId.value=id;
+      nextTick(()=>scrollToEnd());
+    }
+
+    async function closeConv(id){
+      const i=convs.value.findIndex(c=>c.id===id);
+      if(i===-1)return;
+      const conv=convs.value[i];
+      for(const msg of conv.messages) await dbDelete('messages',msg.id);
+      await dbDelete('conversations',id);
+      convs.value.splice(i,1);
+      if(activeId.value===id&&convs.value.length>0) activeId.value=convs.value[Math.max(0,i-1)].id;
+      if(convs.value.length===0) addConv();
+    }
+
+    // ==================== API Proxy ====================
+    function getApiBase(){return '/api/claude'}
+
+    // ==================== Send message ====================
+    async function send(){
+      const txt=input.value.trim();
+      if(!txt||loading.value||!hasApiKey.value)return;
+      input.value='';
+      autoScroll=true;
+      let conv=convs.value.find(c=>c.id===activeId.value);
+      if(!conv){addConv();conv=convs.value.find(c=>c.id===activeId.value)}
+      if(conv.messages.length===0){
+        conv.title=txt.length>30?txt.slice(0,30)+'...':txt;
+        persistConv(conv);
+      }
+
+      const userMsg={id:conv.id+'_'+Date.now(),convId:conv.id,role:'user',content:txt,order:conv.messages.length,ts:Date.now()};
+      conv.messages.push(userMsg);
+      persistMsg(conv.id,userMsg);
+
+      loading.value=true;streaming.value='';
+      statusText.value=t('isThinking',{name:currentProviderInfo.name});statusError.value=false;
+      scrollToEnd();
+
+      const apiMessages=conv.messages.filter(m=>m.role==='user'||m.role==='assistant').map(m=>({role:m.role,content:m.content}));
+      abortController=new AbortController();
+
+      const provider=selectedProvider.value;
+      const apiKeyVal=currentProviderKey.value;
+      const provInfo=PROVIDERS.find(p=>p.id===provider)||PROVIDERS[0];
+      let baseUrl=provInfo.baseUrl;
+      if(provider==='custom') baseUrl=customBaseUrl.value||localStorage.getItem('nexuschat_custom_baseurl')||'';
+
+      try{
+        const requestBody={
+          apiKey:apiKeyVal,provider:provider,baseUrl:baseUrl,
+          payload:{
+            model:selectedModel.value,
+            max_tokens:provider==='anthropic'?8192:4096,
+            stream:true,messages:apiMessages,
+          }
+        };
+
+        const res=await fetch(getApiBase(),{
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify(requestBody),
+          signal:abortController.signal
+        });
+
+        if(!res.ok) throw new Error('API Error '+res.status+': '+(await res.text()));
+
+        const reader=res.body.getReader();
+        const dec=new TextDecoder();
+        let buf='',fullText='',inputTokens=0,outputTokens=0;
+        let startTime=Date.now();
+
+        if(provider==='anthropic'){
+          while(true){
+            const{done,value}=await reader.read();
+            if(done)break;
+            buf+=dec.decode(value,{stream:true});
+            const lines=buf.split('\n');buf=lines.pop();
+            for(const line of lines){
+              if(!line.startsWith('data: '))continue;
+              const data=line.slice(6).trim();
+              if(data==='[DONE]')continue;
+              try{
+                const event=JSON.parse(data);
+                if(event.type==='message_start') statusText.value='Claude '+selectedModel.value.replace('claude-','').split('-')[0];
+                if(event.type==='content_block_delta'&&event.delta&&event.delta.type==='text_delta'){
+                  fullText+=event.delta.text;streaming.value=fullText;scrollToEnd();
+                }
+                if(event.type==='message_delta'){statusText.value=t('generating')}
+                if(event.type==='message_stop'){statusText.value=t('done')+' · '+((Date.now()-startTime)/1000).toFixed(1)+'s';break}
+              }catch(e){}
+            }
+          }
+        }else{
+          while(true){
+            const{done,value}=await reader.read();
+            if(done)break;
+            buf+=dec.decode(value,{stream:true});
+            const lines=buf.split('\n');buf=lines.pop();
+            for(const line of lines){
+              if(!line.startsWith('data: '))continue;
+              const data=line.slice(6).trim();
+              if(data==='[DONE]')continue;
+              try{
+                const event=JSON.parse(data);
+                if(event.model) statusText.value=selectedModel.value;
+                if(event.choices&&event.choices[0]){
+                  const choice=event.choices[0];
+                  if(choice.delta&&choice.delta.content){fullText+=choice.delta.content;streaming.value=fullText;scrollToEnd()}
+                  if(choice.finish_reason==='stop') statusText.value=t('done')+' · '+((Date.now()-startTime)/1000).toFixed(1)+'s';
+                }
+                if(event.usage){inputTokens=event.usage.prompt_tokens||0;outputTokens=event.usage.completion_tokens||0}
+              }catch(e){}
+            }
+          }
+        }
+
+        if(fullText){
+          const assistantMsg={
+            id:conv.id+'_'+(Date.now()+1),convId:conv.id,role:'assistant',
+            content:fullText,order:conv.messages.length,ts:Date.now(),
+            cost:0,duration:((Date.now()-startTime)/1000).toFixed(1)+'s',
+            model:selectedModel.value,provider:provider
+          };
+          conv.messages.push(assistantMsg);
+          persistMsg(conv.id,assistantMsg);
+          persistConv({...conv,updatedAt:Date.now()});
+        }
+      }catch(e){
+        if(e.name==='AbortError'){
+          const partial=streaming.value;
+          if(partial){
+            const stoppedMsg={id:conv.id+'_'+(Date.now()+1),convId:conv.id,role:'assistant',content:partial+'\n\n*[Stopped]*',order:conv.messages.length,ts:Date.now()};
+            conv.messages.push(stoppedMsg);persistMsg(conv.id,stoppedMsg);persistConv({...conv,updatedAt:Date.now()});
+          }
+          statusText.value=t('stopped');
+        }else{
+          conv.messages.push({id:conv.id+'_'+(Date.now()+1),convId:conv.id,role:'assistant',content:'**Error**: '+e.message,order:conv.messages.length,ts:Date.now()});
+          persistMsg(conv.id,conv.messages[conv.messages.length-1]);
+          statusError.value=true;statusText.value=t('requestFailed');
+        }
+      }finally{
+        loading.value=false;streaming.value='';abortController=null;
+        scrollToEnd();
+        nextTick(()=>inputArea.value?.focus());
+      }
+    }
+
+    function stopGeneration(){if(abortController){abortController.abort();abortController=null}}
+
+    async function regenerate(msgIdx){
+      const conv=convs.value.find(c=>c.id===activeId.value);
+      if(!conv||loading.value)return;
+      let userMsgIdx=msgIdx-1;
+      if(userMsgIdx<0||conv.messages[userMsgIdx].role!=='user'){
+        for(let i=msgIdx-1;i>=0;i--){if(conv.messages[i].role==='user'){userMsgIdx=i;break}}
+        if(userMsgIdx<0)return;
+      }
+      const removed=conv.messages.splice(msgIdx);
+      for(const m of removed) dbDelete('messages',m.id).catch(console.error);
+      input.value=conv.messages[userMsgIdx].content;
+      const userMsg=conv.messages.splice(userMsgIdx,1)[0];
+      dbDelete('messages',userMsg.id).catch(console.error);
+      await send();
+    }
+
+    function copyMsg(content){
+      navigator.clipboard.writeText(content).then(()=>showToast(t('copiedToClipboard')))
+      .catch(()=>{const ta=document.createElement('textarea');ta.value=content;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);showToast(t('copied'))});
+    }
+
+    function scrollToEnd(){
+      nextTick(()=>{if(autoScroll&&scrollAnchor.value) scrollAnchor.value.scrollIntoView({behavior:'instant',block:'end'})});
+    }
+    function handleScroll(){
+      if(!msgBox.value)return;
+      const el=msgBox.value;
+      autoScroll=el.scrollHeight-el.scrollTop-el.clientHeight<60;
+    }
+
+    function onKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}
+
+    function renderMd(text){
+      if(!text)return'';
+      try{
+        marked.setOptions({
+          highlight:(code,lang)=>{
+            try{
+              const highlighted=lang&&hljs.getLanguage(lang)?hljs.highlight(code,{language:lang}).value:hljs.highlightAuto(code).value;
+              const langLabel=lang||'code';
+              return '<div class="code-header"><span class="lang-label">'+langLabel+'</span><button onclick="copyCode(this)">Copy</button></div><code>'+highlighted+'</code>';
+            }catch(e){return code}
+          },
+          breaks:true,gfm:true
+        });
+        return marked.parse(text);
+      }catch(e){return text.replace(/</g,'&lt;').replace(/\n/g,'<br>')}
+    }
+
+    window.copyCode=function(btn){
+      const code=btn.closest('pre').querySelector('code');
+      if(code){
+        navigator.clipboard.writeText(code.textContent).then(()=>{
+          btn.textContent=t('copied');setTimeout(()=>{btn.textContent=t('copy')},1500);
+        });
+      }
+    };
+
+    onMounted(async()=>{
+      document.documentElement.setAttribute('data-theme',isDark.value?'dark':'light');
+      if(msgBox.value)msgBox.value.addEventListener('scroll',handleScroll);
+      await loadFromDB();
+      nextTick(()=>{inputArea.value?.focus();scrollToEnd()});
+    });
+
+    return{
+      convs,activeId,input,loading,streaming,statusText,statusError,
+      msgBox,scrollAnchor,inputArea,isDark,selectedProvider,selectedModel,models,
+      providers,currentModels,currentProviderInfo,currentProviderKey,
+      settingsProvider,settingsModel,settingsModels,settingsProviderInfo,settingsProviderKey,
+      customBaseUrl,apiKeyInput,showSettings,apiCheckLoading,hasApiKey,convPanelOpen,
+      curMsgs,toastVisible,toastText,locale,
+      toggleTheme,toggleLocale,saveSettings,openSettings,saveApiKey,onSettingsProviderChange,onProviderChange,
+      addConv,switchConv,closeConv,send,stopGeneration,regenerate,copyMsg,
+      onKey,renderMd,scrollToEnd,formatTime,showToast,t
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>

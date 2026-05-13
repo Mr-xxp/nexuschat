@@ -1,0 +1,12 @@
+{
+  "name": "claude-code-gui-edgeone",
+  "version": "1.0.0",
+  "description": "Claude Code GUI - Browser-based AI chat interface deployed on EdgeOne Pages",
+  "main": "public/index.html",
+  "scripts": {
+    "dev": "npx serve public -l 3000",
+    "build": "echo 'Static site, no build needed'"
+  },
+  "keywords": ["claude", "ai", "chat", "gui", "edgeone"],
+  "license": "MIT"
+}
